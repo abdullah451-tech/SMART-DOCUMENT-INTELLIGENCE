@@ -1,42 +1,55 @@
-import fitz
-import os
+import hashlib
 import json
+import os
 
-def process_pdfs():
-    documents_folder = "documents"
-    output_folder = "outputs"
+import fitz
+import numpy as np
+from sentence_transformers import SentenceTransformer
 
-    os.makedirs(output_folder, exist_ok=True)
 
-    all_documents = []
+def build_index(folder="documents"):
+    chunks, seen = [], set()
 
-    for filename in os.listdir(documents_folder):
-        if filename.lower().endswith(".pdf"):
-            pdf_path = os.path.join(documents_folder, filename)
+    for filename in sorted(os.listdir(folder)):
+        if not filename.lower().endswith(".pdf"):
+            continue
 
-            print("Processing:", filename)
+        path = os.path.join(folder, filename)
 
-            pdf = fitz.open(pdf_path)
+        # Skiping duplicate copies of the same PDF
+        with open(path, "rb") as file:
+            file_hash = hashlib.sha256(file.read()).hexdigest()
+        if file_hash in seen:
+            continue
+        seen.add(file_hash)
 
-            for page_number, page in enumerate(pdf):
-                text = page.get_text()
+        print("Processing:", filename)
 
-                if text.strip():
-                    all_documents.append({
-                        "document": filename,
-                        "page": page_number + 1,
-                        "text": text
-                    })
+        with fitz.open(path) as pdf:
+            for page_number, page in enumerate(pdf, start=1):
+                text = page.get_text().strip()
 
-            pdf.close()
+                # 1,000 character chunks that overlap by 200
+                for start in range(0, len(text), 800):
+                    chunk = text[start:start + 1000]
+                    if chunk.strip():
+                        chunks.append({"source": filename,
+                                       "page": page_number,
+                                       "text": chunk})
 
-    output_path = os.path.join(output_folder, "all_documents.json")
+    if not chunks:
+        raise SystemExit("No text found in any PDF.")
 
-    with open(output_path, "w", encoding="utf-8") as file:
-        json.dump(all_documents, file, ensure_ascii=False, indent=4)
+    model = SentenceTransformer("all-MiniLM-L6-v2")
+    embeddings = model.encode([c["text"] for c in chunks],
+                              show_progress_bar=True)
 
-    print("PDF processing completed!")
-    print("Total pages extracted:", len(all_documents))
-    print("Saved to:", output_path)
+    with open("all_documents_chunks.json", "w", encoding="utf-8") as file:
+        json.dump(chunks, file, ensure_ascii=False, indent=2)
+    np.save("all_documents_embeddings.npy", embeddings)
 
-    return all_documents
+    print("Saved chunks:", len(chunks))
+
+
+if __name__ == "__main__":
+    build_index()

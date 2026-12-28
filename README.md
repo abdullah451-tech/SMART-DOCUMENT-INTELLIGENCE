@@ -1,6 +1,6 @@
 # Smart Document Intelligence System
 
-An AI-powered document question-answering system that helps users retrieve relevant information from multiple PDF documents using semantic search.
+An AI-powered document semantic search system that helps users retrieve relevant information from multiple PDF documents using semantic search.
 
 ## Features
 - Extracts text from PDF documents.

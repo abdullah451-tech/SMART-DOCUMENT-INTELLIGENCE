@@ -7,7 +7,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 # 1. Load all document chunks
 with open(
-    "all_documents_chunks.json",
+    "outputs/all_documents_chunks.json",
     "r",
     encoding="utf-8"
 ) as file:
@@ -16,7 +16,7 @@ with open(
 
 # 2. Load all document embeddings
 embeddings = np.load(
-    "all_documents_embeddings.npy"
+    "outputs/all_documents_embeddings.npy"
 )
 
 
@@ -32,56 +32,35 @@ if len(chunks) != embeddings.shape[0]:
 
 
 # 5. Search across all documents
+NAMES = {
+    "echapter.pdf": "Economic Survey 2025-26",
+    "FINAL ANNUAL REPORT ENGLISH with cover (2) (1).pdf": "Annual Report 2025-26",
+}
+
+
 def search_document(question):
 
     if not question or not question.strip():
         return []
 
-    # Convert question into an embedding
-    question_embedding = model.encode(
-        [question],
-        convert_to_numpy=True
-    )
-
-    # Calculate similarity
-    similarities = cosine_similarity(
-        question_embedding,
-        embeddings
-    )[0]
-
-    # Get the 10 highest-scoring chunks
-    top_indices = np.argsort(similarities)[-10:][::-1]
+    question_embedding = model.encode([question], convert_to_numpy=True)
+    similarities = cosine_similarity(question_embedding, embeddings)[0]
 
     results = []
 
-    for index in top_indices:
+    # Go from the best match downwards until there are three
+    for index in np.argsort(similarities)[::-1]:
 
         chunk = chunks[index]
-        text = chunk["text"]
 
         # Skip very short passages
-        if len(text.strip()) < 200:
+        if len(chunk["text"].strip()) < 200:
             continue
 
-        # Remove table-of-contents style passages
-        lines = [
-            line.strip()
-            for line in text.splitlines()
-            if line.strip()
-        ]
-
-        short_lines = sum(
-            1 for line in lines if len(line) < 60
-        )
-
-        if len(lines) >= 5 and short_lines / len(lines) > 0.65:
-            continue
-
-        # Store search result
         results.append({
-            "source": chunk["source"],
+            "source": NAMES.get(chunk["source"], chunk["source"]),
             "page": chunk["page"],
-            "text": text,
+            "text": chunk["text"],
             "similarity": float(similarities[index])
         })
 
@@ -89,7 +68,6 @@ def search_document(question):
             break
 
     return results
-
 
 # 6. Confirm successful loading
 print("Multi-document search engine loaded.")

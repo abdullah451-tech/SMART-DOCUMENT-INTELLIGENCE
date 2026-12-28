@@ -17,7 +17,7 @@ st.title("📄 Smart Document Intelligence")
 
 st.write(
     "Ask questions and retrieve relevant information "
-    "from your uploaded PDF documents."
+    "from the Economic Survey and Annual Report (2025-26)."
 )
 
 st.divider()
@@ -63,15 +63,16 @@ if "search_response" in st.session_state:
     st.subheader("📖 Retrieved Answer")
     st.write(response.get("answer", "No answer found."))
 
-    # Source pages
-    pages = response.get("pages", [])
+    # Sources
+    st.subheader("📄 Sources")
 
-    st.subheader("📑 Source Pages")
+    passages = response.get("passages", [])
 
-    if pages:
-        st.write(", ".join(map(str, pages)))
+    if passages:
+        for passage in passages:
+            st.write(f"{passage['source']}, page {passage['page']}")
     else:
-        st.write("No source pages found.")
+        st.write("No sources found.")
 
     # Relevance score
     score = float(response.get("similarity", 0))
@@ -95,7 +96,7 @@ if "search_response" in st.session_state:
             similarity = passage.get("similarity", 0)
 
             with st.expander(
-                f"Passage {index} | Page {page} | Similarity {similarity:.3f}"
+                f"Passage {index} | {passage['source']} | Page {page} | Similarity {similarity:.3f}"
             ):
                 st.write(text)
 

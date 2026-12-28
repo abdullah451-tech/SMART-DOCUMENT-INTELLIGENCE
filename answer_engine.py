@@ -15,7 +15,11 @@ def generate_answer(question):
         }
 
     # 2. Search all documents
-    results = search_document(question)
+    MIN_SIMILARITY = 0.3
+    results = [
+        r for r in search_document(question)
+        if r["similarity"] >= MIN_SIMILARITY
+    ]
 
     # 3. Handle no search results
     if not results:
